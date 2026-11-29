@@ -1294,3 +1294,305 @@
     padding-bottom: 85px;
   }
 }
+
+
+/* =========================================
+   DROPORA - FIXED COLLAPSIBLE SIDEBAR
+   Prevent dashboard overlap
+========================================= */
+
+@media (min-width: 751px) {
+
+  /* MAIN LAYOUT */
+  .dashboard-body {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+
+    width: 100%;
+    min-width: 0;
+    min-height: 100vh;
+
+    padding: 0;
+    margin: 0;
+
+    box-sizing: border-box;
+  }
+
+  /* COLLAPSED SIDEBAR */
+  .dashboard-body > .dashboard-sidebar {
+    position: relative;
+    top: auto;
+    left: auto;
+    align-self: stretch;
+
+    flex: 0 0 76px;
+    width: 76px;
+    min-width: 76px;
+    max-width: 76px;
+
+    height: auto;
+    min-height: 100vh;
+
+    padding: 20px 10px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    background: var(--card);
+    border-right: 1px solid var(--border);
+
+    box-sizing: border-box;
+
+    transition:
+      flex-basis 0.25s ease,
+      width 0.25s ease,
+      min-width 0.25s ease,
+      max-width 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  /* EXPANDED SIDEBAR */
+  .dashboard-body > .dashboard-sidebar:hover {
+    flex: 0 0 240px;
+    width: 240px;
+    min-width: 240px;
+    max-width: 240px;
+
+    box-shadow: 5px 0 18px rgba(0, 0, 0, 0.08);
+  }
+
+  /* BRAND */
+  .sidebar-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+
+    min-height: 48px;
+    margin-bottom: 25px;
+    padding: 0;
+
+    white-space: nowrap;
+  }
+
+  .dashboard-sidebar:hover .sidebar-brand {
+    justify-content: flex-start;
+  }
+
+  .sidebar-brand-icon {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+  }
+
+  .sidebar-brand-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .sidebar-brand-text {
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .dashboard-sidebar:hover .sidebar-brand-text {
+    width: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .sidebar-brand-text strong {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .sidebar-brand-text small {
+    font-size: 9px;
+    font-weight: 400;
+  }
+
+  /* NAVIGATION */
+  .sidebar-navigation {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* LINKS */
+  .dashboard-sidebar .sidebar-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+
+    margin: 0;
+    padding: 0;
+
+    border-radius: 11px;
+    box-sizing: border-box;
+
+    font-size: 13px;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  .dashboard-sidebar:hover .sidebar-link {
+    justify-content: flex-start;
+    padding: 0 13px;
+  }
+
+  /* ICONS */
+  .dashboard-sidebar .sidebar-link svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+
+    flex-shrink: 0;
+    margin: 0;
+  }
+
+  /* HIDDEN TEXT */
+  .dashboard-sidebar .sidebar-link span {
+    display: block;
+
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    overflow: hidden;
+
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  /* VISIBLE TEXT */
+  .dashboard-sidebar:hover .sidebar-link span {
+    width: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* SPACER */
+  .sidebar-spacer {
+    flex: 1;
+    min-height: 25px;
+  }
+
+  /* LOGOUT AND DELETE */
+  .dashboard-sidebar .sidebar-logout,
+  .dashboard-sidebar .sidebar-delete-account {
+    justify-content: center;
+    margin-top: 5px;
+  }
+
+  .dashboard-sidebar:hover .sidebar-logout,
+  .dashboard-sidebar:hover .sidebar-delete-account {
+    justify-content: flex-start;
+    padding: 0 13px;
+  }
+
+  /* HIDE SIDEBAR SCROLLBAR */
+  .dashboard-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dashboard-sidebar {
+    scrollbar-width: none;
+  }
+
+  /* MAIN CONTENT */
+  .dashboard-body > .dashboard-page-content {
+    position: relative;
+
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+
+    min-height: 100vh;
+    margin: 0;
+    padding: 2px;
+
+    box-sizing: border-box;
+    overflow-x: hidden;
+  }
+
+  /* CONTENT INSIDE OUTLET */
+  .dashboard-page-content > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* DARK MODE */
+  .app.dark .dashboard-sidebar {
+    background: var(--card-bg);
+    border-right-color: #302b36;
+  }
+}
+
+/* =========================================
+   MOBILE - PRESERVE BOTTOM NAVIGATION
+========================================= */
+
+@media (max-width: 750px) {
+
+  .dashboard-body {
+    display: block;
+    padding: 0;
+  }
+
+  .dashboard-body > .dashboard-sidebar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+
+    min-height: 0;
+    height: auto;
+  }
+
+  .dashboard-body > .dashboard-sidebar:hover {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .sidebar-brand {
+    display: none;
+  }
+
+  .sidebar-link span {
+    width: 100%;
+    opacity: 1;
+    visibility: visible;
+    overflow: visible;
+  }
+}

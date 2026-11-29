@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -60,55 +59,22 @@ function Dashboard({ darkMode }) {
   });
 
   // ======================================
-  // MQTT STATE
+  // MQTT CONNECTION STATE
   // ======================================
 
   const [mqttConnection, setMqttConnection] = useState("DISCONNECTED");
-  const [mqttMessages, setMqttMessages] = useState([]);
   const [mqttStatusLoading, setMqttStatusLoading] = useState(false);
   const [mqttStatusError, setMqttStatusError] = useState("");
-
-  const addMqttLog = useCallback((type, message) => {
-    const entry = {
-      id: `${Date.now()}-${Math.random()}`,
-      type,
-      message,
-      timestamp: new Date().toLocaleTimeString(),
-    };
-
-    setMqttMessages((previous) => [entry, ...previous].slice(0, 30));
-  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeMqttEvents((event) => {
       if (event.type === "connection") {
         setMqttConnection(event.status);
       }
-
-      if (event.type === "message") {
-        addMqttLog("response", {
-          topic: event.topic,
-          response: event.data,
-          raw: event.raw,
-        });
-      }
-
-      if (event.type === "log") {
-        addMqttLog("info", {
-          message: event.message,
-          data: event.data,
-        });
-      }
-
-      if (event.type === "error") {
-        addMqttLog("error", {
-          message: event.message,
-        });
-      }
     });
 
     return unsubscribe;
-  }, [addMqttLog]);
+  }, []);
 
   // ======================================
   // FETCH PAIRED LOCKERS
@@ -173,10 +139,6 @@ function Dashboard({ darkMode }) {
       } catch (error) {
         if (active) {
           console.error("MQTT initialization error:", error);
-
-          addMqttLog("error", {
-            message: error.message || "Unable to connect to MQTT.",
-          });
         }
       }
     };
@@ -186,7 +148,7 @@ function Dashboard({ darkMode }) {
     return () => {
       active = false;
     };
-  }, [deviceUuid, addMqttLog]);
+  }, [deviceUuid]);
 
   // ======================================
   // DEVICE MODE
@@ -220,29 +182,15 @@ function Dashboard({ darkMode }) {
       setMqttStatusLoading(true);
       setMqttStatusError("");
 
-      addMqttLog("request", {
-        topic: "status_req",
-        payload: {},
-      });
-
       const response = await requestDeviceMode();
 
       applyDeviceStatus(response);
-
-      addMqttLog("success", {
-        message: "Device status received.",
-        response,
-      });
     } catch (error) {
       console.error("MQTT status request error:", error);
 
       setMqttStatusError(
         error.message || "Unable to retrieve device status."
       );
-
-      addMqttLog("error", {
-        message: error.message || "Status request failed.",
-      });
     } finally {
       setMqttStatusLoading(false);
     }
@@ -608,14 +556,6 @@ function Dashboard({ darkMode }) {
           "Remote request acknowledged by the device."
       );
 
-      addMqttLog("request", {
-        topic: "remote_req",
-        payload: {
-          lock: requestedLock ? "locked" : "unlocked",
-          sleep: requestedSleep ? "on" : "off",
-        },
-      });
-
       fetchTelemetry();
     } catch (error) {
       console.error("Remote request error:", error);
@@ -623,10 +563,6 @@ function Dashboard({ darkMode }) {
       setControlError(
         error.message || "Unable to send remote request."
       );
-
-      addMqttLog("error", {
-        message: error.message || "Remote request failed.",
-      });
     } finally {
       setIsControlling(false);
     }
@@ -654,11 +590,6 @@ function Dashboard({ darkMode }) {
       setControlMessage(
         data?.message || "Maintenance mode started."
       );
-
-      addMqttLog("request", {
-        topic: "maintenance_req",
-        payload: { action: "start" },
-      });
     } catch (error) {
       console.error("Maintenance start error:", error);
 
@@ -688,11 +619,6 @@ function Dashboard({ darkMode }) {
       setControlMessage(
         data?.message || "Maintenance mode stopped."
       );
-
-      addMqttLog("request", {
-        topic: "maintenance_req",
-        payload: { action: "stop" },
-      });
     } catch (error) {
       console.error("Maintenance stop error:", error);
 
@@ -794,7 +720,7 @@ function Dashboard({ darkMode }) {
   };
 
   // ======================================
-  // MQTT DISPLAY HELPERS
+  // MQTT CONNECTION DISPLAY
   // ======================================
 
   const mqttStatusClass =
@@ -804,16 +730,6 @@ function Dashboard({ darkMode }) {
         mqttConnection === "CONNECTING"
       ? "reconnecting"
       : "disconnected";
-
-  const clearMqttMessages = () => {
-    setMqttMessages([]);
-  };
-
-  const formatMqttMessage = (message) => {
-    if (typeof message === "string") return message;
-
-    return JSON.stringify(message, null, 2);
-  };
 
   // ======================================
   // DASHBOARD UI
@@ -997,60 +913,6 @@ function Dashboard({ darkMode }) {
               Maintenance mode is active.
             </p>
           )}
-        </section>
-
-        {/* MQTT ACTIVITY LOG */}
-
-        <section className="dropora-panel dropora-mqtt-panel">
-          <div className="dropora-mqtt-heading">
-            <h2>MQTT Activity Log</h2>
-
-            {mqttMessages.length > 0 && (
-              <button
-                type="button"
-                className="dropora-clear-log"
-                onClick={clearMqttMessages}
-              >
-                Clear
-              </button>
-            )}
-          </div>
-
-          <div className="dropora-mqtt-log">
-            {mqttMessages.length === 0 ? (
-              <>
-                <p>Connected to Maqiatto</p>
-                <p>Subscribed to response topics</p>
-                <p>Waiting for device responses...</p>
-              </>
-            ) : (
-              mqttMessages.map((entry) => (
-                <div
-                  className={`dropora-log-entry ${entry.type}`}
-                  key={entry.id}
-                >
-                  <span className="dropora-log-time">
-                    {entry.timestamp}
-                  </span>
-
-                  <span className="dropora-log-message">
-                    {formatMqttMessage(entry.message)}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="dropora-mqtt-footer">
-            <span className={`dropora-mqtt-dot ${mqttStatusClass}`} />
-
-            {mqttConnection === "CONNECTED"
-              ? "Connected to Maqiatto"
-              : mqttConnection === "CONNECTING" ||
-                mqttConnection === "RECONNECTING"
-              ? "Connecting to Maqiatto..."
-              : "MQTT disconnected"}
-          </div>
         </section>
 
         {/* FEEDBACK / ERRORS */}

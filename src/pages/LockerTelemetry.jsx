@@ -7,6 +7,12 @@ import {
 } from "../services/telemetryService";
 
 import {
+  startMaintenance,
+  stopMaintenance,
+  requestDeviceStatus,
+} from "../services/locker";
+
+import {
   Activity,
   RefreshCw,
   Scale,
@@ -22,10 +28,6 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-// Keep your existing CSS import here if you already have one.
-// Example:
-// import "../styles/LockerTelemetry.css";
-
 function LockerTelemetry() {
   const [lockers, setLockers] = useState([]);
   const [selectedLocker, setSelectedLocker] = useState("");
@@ -35,14 +37,21 @@ function LockerTelemetry() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  // ======================================
-  // GET PAIRED LOCKERS
-  // ======================================
+  const [maintenanceData, setMaintenanceData] = useState(null);
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+  const [maintenanceError, setMaintenanceError] = useState("");
+  const [deviceStatus, setDeviceStatus] = useState("UNKNOWN");
 
+  // ======================================
+  // GET PAIRED LOCKERS FOR LOGGED-IN USER
+  // ======================================
   const loadLockers = useCallback(async () => {
     try {
       const data = await getPairedLockers();
-      const devices = data.devices || [];
+
+      const devices = Array.isArray(data.devices)
+        ? data.devices
+        : [];
 
       setLockers(devices);
 
@@ -50,8 +59,7 @@ function LockerTelemetry() {
         if (
           previous &&
           devices.some(
-            (locker) =>
-              locker.device_uuid === previous
+            (locker) => locker.device_uuid === previous
           )
         ) {
           return previous;
@@ -64,11 +72,18 @@ function LockerTelemetry() {
 
       if (devices.length === 0) {
         setTelemetry([]);
+        setSelectedLocker("");
       }
+
+      setError("");
 
       return devices;
     } catch (err) {
       console.error("Load lockers error:", err);
+
+      setLockers([]);
+      setSelectedLocker("");
+      setTelemetry([]);
 
       setError(
         err.message || "Failed to load paired lockers."
@@ -79,12 +94,23 @@ function LockerTelemetry() {
   }, []);
 
   // ======================================
-  // GET LOCKER TELEMETRY HISTORY
+  // GET TELEMETRY ONLY FOR USER'S PAIRED LOCKERS
   // ======================================
-
   const loadTelemetry = useCallback(
-    async (deviceUuid) => {
+    async (deviceUuid, pairedDevices = lockers) => {
+      // No selected locker means no telemetry should be displayed.
       if (!deviceUuid) {
+        setTelemetry([]);
+        return;
+      }
+
+      // Verify that the selected locker belongs to the
+      // currently loaded paired-locker list.
+      const isPairedLocker = pairedDevices.some(
+        (locker) => locker.device_uuid === deviceUuid
+      );
+
+      if (!isPairedLocker) {
         setTelemetry([]);
         return;
       }
@@ -96,23 +122,36 @@ function LockerTelemetry() {
           10
         );
 
-        setTelemetry(data.telemetry || []);
+        const records = Array.isArray(data.telemetry)
+          ? data.telemetry
+          : [];
+
+        // Keep only records belonging to the selected locker.
+        // The API request is already scoped using deviceUuid.
+        const filteredRecords = records.filter(
+          (record) =>
+            !record.device_uuid ||
+            record.device_uuid === deviceUuid
+        );
+
+        setTelemetry(filteredRecords);
         setError("");
       } catch (err) {
         console.error("Load telemetry error:", err);
+
+        setTelemetry([]);
 
         setError(
           err.message || "Failed to load telemetry."
         );
       }
     },
-    []
+    [lockers]
   );
 
   // ======================================
   // INITIAL LOADING
   // ======================================
-
   useEffect(() => {
     const initialize = async () => {
       setLoading(true);
@@ -126,9 +165,8 @@ function LockerTelemetry() {
   }, [loadLockers]);
 
   // ======================================
-  // LOAD TELEMETRY WHEN LOCKER CHANGES
+  // LOAD TELEMETRY WHEN SELECTED LOCKER CHANGES
   // ======================================
-
   useEffect(() => {
     if (!selectedLocker) {
       setTelemetry([]);
@@ -141,9 +179,11 @@ function LockerTelemetry() {
   // ======================================
   // AUTO-REFRESH TELEMETRY EVERY 3 SECONDS
   // ======================================
-
   useEffect(() => {
-    if (!selectedLocker) return;
+    if (!selectedLocker) {
+      setTelemetry([]);
+      return;
+    }
 
     const interval = setInterval(() => {
       loadTelemetry(selectedLocker);
@@ -155,17 +195,16 @@ function LockerTelemetry() {
   // ======================================
   // MANUAL REFRESH
   // ======================================
-
   const handleRefresh = async () => {
     setRefreshing(true);
     setError("");
 
     try {
+      // Reload the paired lockers from the logged-in account.
       const devices = await loadLockers();
 
       const currentLocker = devices.find(
-        (locker) =>
-          locker.device_uuid === selectedLocker
+        (locker) => locker.device_uuid === selectedLocker
       );
 
       const targetUuid = currentLocker
@@ -174,21 +213,19 @@ function LockerTelemetry() {
 
       if (!targetUuid) {
         setTelemetry([]);
+        setSelectedLocker("");
         return;
       }
 
-      // Fetch existing telemetry from the backend.
-      // This does not send an MQTT command.
-      await loadTelemetry(targetUuid);
+      // Pass the latest paired-locker list to avoid
+      // relying on an outdated state value.
+      await loadTelemetry(targetUuid, devices);
 
       if (targetUuid !== selectedLocker) {
         setSelectedLocker(targetUuid);
       }
     } catch (err) {
-      console.error(
-        "Refresh telemetry error:",
-        err
-      );
+      console.error("Refresh telemetry error:", err);
 
       setError(
         err.message || "Unable to refresh telemetry."
@@ -199,20 +236,81 @@ function LockerTelemetry() {
   };
 
   // ======================================
+  // MAINTENANCE MODE - MQTT
+  // ======================================
+  const handleStartMaintenance = async () => {
+    if (!selectedLocker) {
+      setMaintenanceError(
+        "Please select a paired locker first."
+      );
+      return;
+    }
+
+    try {
+      setMaintenanceLoading(true);
+      setMaintenanceError("");
+
+      const response = await startMaintenance();
+      setMaintenanceData(response);
+
+      const status = await requestDeviceStatus();
+
+      setDeviceStatus(
+        String(status).trim().toUpperCase()
+      );
+    } catch (err) {
+      console.error("Start maintenance error:", err);
+
+      setMaintenanceError(
+        err.message || "Unable to start maintenance mode."
+      );
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+
+  const handleStopMaintenance = async () => {
+    if (!selectedLocker) {
+      setMaintenanceError(
+        "Please select a paired locker first."
+      );
+      return;
+    }
+
+    try {
+      setMaintenanceLoading(true);
+      setMaintenanceError("");
+
+      const response = await stopMaintenance();
+      setMaintenanceData(response);
+
+      const status = await requestDeviceStatus();
+
+      setDeviceStatus(
+        String(status).trim().toUpperCase()
+      );
+    } catch (err) {
+      console.error("Stop maintenance error:", err);
+
+      setMaintenanceError(
+        err.message || "Unable to stop maintenance mode."
+      );
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+
+  // ======================================
   // LATEST TELEMETRY
   // ======================================
-
   const latest =
-    telemetry.length > 0
-      ? telemetry[0]
-      : null;
+    telemetry.length > 0 ? telemetry[0] : null;
 
   const payload = latest?.payload || {};
 
   // ======================================
   // SENSOR VALUES
   // ======================================
-
   const weight = payload.object_weight_g;
   const fillPercent = payload.box_fill_percent;
   const isLocked = payload.solenoid_locked;
@@ -222,7 +320,6 @@ function LockerTelemetry() {
   // ======================================
   // ULTRASONIC DISTANCE
   // ======================================
-
   const distance =
     payload.ultrasonic_distance_cm ??
     payload.distance_cm ??
@@ -235,7 +332,6 @@ function LockerTelemetry() {
   // ======================================
   // FORMAT DATE
   // ======================================
-
   const formatDate = (date) => {
     if (!date) return "--";
 
@@ -254,16 +350,12 @@ function LockerTelemetry() {
   // ======================================
   // STATUS HELPER
   // ======================================
-
   const getStatus = (
     value,
     trueLabel,
     falseLabel
   ) => {
-    if (
-      value === undefined ||
-      value === null
-    ) {
+    if (value === undefined || value === null) {
       return {
         label: "No data",
         className: "status-unknown",
@@ -271,10 +363,7 @@ function LockerTelemetry() {
     }
 
     return {
-      label: value
-        ? trueLabel
-        : falseLabel,
-
+      label: value ? trueLabel : falseLabel,
       className: value
         ? "status-success"
         : "status-warning",
@@ -300,7 +389,6 @@ function LockerTelemetry() {
   // ======================================
   // LOADING SCREEN
   // ======================================
-
   if (loading) {
     return (
       <div className="telemetry-page">
@@ -310,9 +398,7 @@ function LockerTelemetry() {
             size={30}
           />
 
-          <p>
-            Loading locker telemetry...
-          </p>
+          <p>Loading locker telemetry...</p>
         </div>
       </div>
     );
@@ -321,12 +407,10 @@ function LockerTelemetry() {
   // ======================================
   // MAIN PAGE
   // ======================================
-
   return (
     <div className="telemetry-page">
 
       {/* PAGE HEADER */}
-
       <div className="telemetry-header">
         <div>
           <h1>Locker Telemetry</h1>
@@ -343,9 +427,7 @@ function LockerTelemetry() {
         >
           <RefreshCw
             size={17}
-            className={
-              refreshing ? "spin" : ""
-            }
+            className={refreshing ? "spin" : ""}
           />
 
           {refreshing
@@ -355,7 +437,6 @@ function LockerTelemetry() {
       </div>
 
       {/* LOCKER SELECTOR */}
-
       <div className="telemetry-toolbar">
         <div className="telemetry-device-selector">
           <label htmlFor="locker-select">
@@ -368,6 +449,7 @@ function LockerTelemetry() {
             onChange={(e) =>
               setSelectedLocker(e.target.value)
             }
+            disabled={lockers.length === 0}
           >
             {lockers.map((locker) => (
               <option
@@ -402,7 +484,6 @@ function LockerTelemetry() {
       </div>
 
       {/* ERROR */}
-
       {error && (
         <div className="telemetry-error">
           <AlertCircle size={18} />
@@ -411,8 +492,129 @@ function LockerTelemetry() {
         </div>
       )}
 
-      {/* NO PAIRED LOCKERS */}
+      {/* MAINTENANCE MODE */}
+      <div className="telemetry-section">
+        <div className="telemetry-section-header">
+          <div>
+            <h2>Maintenance Mode</h2>
 
+            <p>
+              Control maintenance operations and inspect raw sensor readings.
+            </p>
+          </div>
+
+          <span
+            className={`table-status ${
+              deviceStatus === "MAINTENANCE"
+                ? "table-locked"
+                : deviceStatus === "NORMAL"
+                ? "table-closed"
+                : ""
+            }`}
+          >
+            {deviceStatus}
+          </span>
+        </div>
+
+        <div
+          className="maintenance-controls"
+          style={{
+            display: "flex",
+            gap: "12px",
+            flexWrap: "wrap",
+            margin: "16px 0",
+          }}
+        >
+          <button
+            type="button"
+            className="telemetry-refresh-btn"
+            onClick={handleStartMaintenance}
+            disabled={!selectedLocker || maintenanceLoading}
+          >
+            {maintenanceLoading
+              ? "Processing..."
+              : "Start Maintenance"}
+          </button>
+
+          <button
+            type="button"
+            className="telemetry-refresh-btn"
+            onClick={handleStopMaintenance}
+            disabled={!selectedLocker || maintenanceLoading}
+          >
+            Stop Maintenance
+          </button>
+        </div>
+
+        {maintenanceError && (
+          <div className="telemetry-error">
+            <AlertCircle size={18} />
+
+            <span>{maintenanceError}</span>
+          </div>
+        )}
+
+        {maintenanceData && (
+          <div className="telemetry-overview-grid">
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Raw Ultrasonic</span>
+              </div>
+
+              <div className="fill-percentage">
+                {maintenanceData.raw_ultrasonic ?? "--"}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Scale size={20} />
+                <span>Raw Load Cell</span>
+              </div>
+
+              <div className="fill-percentage">
+                {maintenanceData.raw_loadcell ?? "--"}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <DoorClosed size={20} />
+                <span>Reed Switch</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.reed_switch ?? "--")}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Master Status</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.master_status ?? "--")}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Slave Status</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.slave_status ?? "--")}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* NO PAIRED LOCKERS */}
       {lockers.length === 0 && (
         <div className="telemetry-empty">
           <Package size={45} />
@@ -427,7 +629,6 @@ function LockerTelemetry() {
       )}
 
       {/* NO TELEMETRY */}
-
       {lockers.length > 0 &&
         telemetry.length === 0 &&
         !error && (
@@ -443,15 +644,12 @@ function LockerTelemetry() {
         )}
 
       {/* SENSOR DASHBOARD */}
-
       {latest && (
         <>
           {/* SENSOR CARDS */}
-
           <div className="telemetry-grid">
 
             {/* WEIGHT */}
-
             <div className="telemetry-card">
               <div className="telemetry-card-header">
                 <div className="telemetry-icon weight-icon">
@@ -466,9 +664,7 @@ function LockerTelemetry() {
               <div className="telemetry-value">
                 {weight !== undefined &&
                 weight !== null
-                  ? `${Number(
-                      weight
-                    ).toLocaleString()} g`
+                  ? `${Number(weight).toLocaleString()} g`
                   : "--"}
               </div>
 
@@ -479,16 +675,12 @@ function LockerTelemetry() {
               {weight !== undefined &&
                 weight !== null && (
                   <div className="telemetry-secondary">
-                    {(
-                      Number(weight) / 1000
-                    ).toFixed(3)}{" "}
-                    kg
+                    {(Number(weight) / 1000).toFixed(3)} kg
                   </div>
                 )}
             </div>
 
             {/* SOLENOID LOCK */}
-
             <div className="telemetry-card">
               <div className="telemetry-card-header">
                 <div className="telemetry-icon lock-icon">
@@ -520,7 +712,6 @@ function LockerTelemetry() {
             </div>
 
             {/* REED SWITCH */}
-
             <div className="telemetry-card">
               <div className="telemetry-card-header">
                 <div className="telemetry-icon door-icon">
@@ -553,21 +744,17 @@ function LockerTelemetry() {
           </div>
 
           {/* ADDITIONAL INFORMATION */}
-
           <div className="telemetry-section">
             <h2>Locker Overview</h2>
 
             <div className="telemetry-overview-grid">
 
               {/* FILL LEVEL */}
-
               <div className="telemetry-overview-card">
                 <div className="overview-heading">
                   <Package size={20} />
 
-                  <span>
-                    Locker Fill Level
-                  </span>
+                  <span>Locker Fill Level</span>
                 </div>
 
                 <div className="fill-percentage">
@@ -586,9 +773,7 @@ function LockerTelemetry() {
                         fillPercent !== null
                           ? Math.min(
                               Math.max(
-                                Number(
-                                  fillPercent
-                                ) || 0,
+                                Number(fillPercent) || 0,
                                 0
                               ),
                               100
@@ -599,13 +784,10 @@ function LockerTelemetry() {
                   />
                 </div>
 
-                <p>
-                  Estimated locker occupancy
-                </p>
+                <p>Estimated locker occupancy</p>
               </div>
 
               {/* POWER SAVING */}
-
               <div className="telemetry-overview-card">
                 <div className="overview-heading">
                   <BatteryCharging size={20} />
@@ -622,35 +804,10 @@ function LockerTelemetry() {
                     : "Normal"}
                 </div>
 
-                <p>
-                  ESP32 power-saving mode
-                </p>
-              </div>
-
-              {/* ULTRASONIC DISTANCE */}
-
-              <div className="telemetry-overview-card">
-                <div className="overview-heading">
-                  <Activity size={20} />
-
-                  <span>
-                    Ultrasonic Distance
-                  </span>
-                </div>
-
-                <div className="fill-percentage">
-                  {distance !== null
-                    ? `${distance} cm`
-                    : "--"}
-                </div>
-
-                <p>
-                  Measured object distance
-                </p>
+                <p>ESP32 power-saving mode</p>
               </div>
 
               {/* LAST UPDATE */}
-
               <div className="telemetry-overview-card">
                 <div className="overview-heading">
                   <Clock size={20} />
@@ -665,15 +822,12 @@ function LockerTelemetry() {
                   )}
                 </div>
 
-                <p>
-                  Latest telemetry received
-                </p>
+                <p>Latest telemetry received</p>
               </div>
             </div>
           </div>
 
           {/* TELEMETRY HISTORY */}
-
           <div className="telemetry-section">
             <div className="telemetry-section-header">
               <h2>Telemetry History</h2>
@@ -719,8 +873,7 @@ function LockerTelemetry() {
                         </td>
 
                         <td>
-                          {p.object_weight_g !==
-                            undefined &&
+                          {p.object_weight_g !== undefined &&
                           p.object_weight_g !== null
                             ? `${p.object_weight_g} g`
                             : "--"}
@@ -729,20 +882,16 @@ function LockerTelemetry() {
                         <td>
                           <span
                             className={`table-status ${
-                              p.solenoid_locked ===
-                                undefined ||
-                              p.solenoid_locked ===
-                                null
+                              p.solenoid_locked === undefined ||
+                              p.solenoid_locked === null
                                 ? ""
                                 : p.solenoid_locked
                                 ? "table-locked"
                                 : "table-unlocked"
                             }`}
                           >
-                            {p.solenoid_locked ===
-                              undefined ||
-                            p.solenoid_locked ===
-                              null
+                            {p.solenoid_locked === undefined ||
+                            p.solenoid_locked === null
                               ? "Unknown"
                               : p.solenoid_locked
                               ? "Locked"
@@ -753,20 +902,16 @@ function LockerTelemetry() {
                         <td>
                           <span
                             className={`table-status ${
-                              p.door_closed ===
-                                undefined ||
-                              p.door_closed ===
-                                null
+                              p.door_closed === undefined ||
+                              p.door_closed === null
                                 ? ""
                                 : p.door_closed
                                 ? "table-closed"
                                 : "table-open"
                             }`}
                           >
-                            {p.door_closed ===
-                              undefined ||
-                            p.door_closed ===
-                              null
+                            {p.door_closed === undefined ||
+                            p.door_closed === null
                               ? "Unknown"
                               : p.door_closed
                               ? "Closed"
@@ -775,17 +920,14 @@ function LockerTelemetry() {
                         </td>
 
                         <td>
-                          {recordDistance !==
-                          null
+                          {recordDistance !== null
                             ? `${recordDistance} cm`
                             : "--"}
                         </td>
 
                         <td>
-                          {p.box_fill_percent !==
-                            undefined &&
-                          p.box_fill_percent !==
-                            null
+                          {p.box_fill_percent !== undefined &&
+                          p.box_fill_percent !== null
                             ? `${p.box_fill_percent}%`
                             : "--"}
                         </td>
