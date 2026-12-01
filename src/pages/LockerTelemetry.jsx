@@ -7,12 +7,6 @@ import {
 } from "../services/telemetryService";
 
 import {
-  startMaintenance,
-  stopMaintenance,
-  requestDeviceStatus,
-} from "../services/locker";
-
-import {
   Activity,
   RefreshCw,
   Scale,
@@ -36,11 +30,6 @@ function LockerTelemetry() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-
-  const [maintenanceData, setMaintenanceData] = useState(null);
-  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
-  const [maintenanceError, setMaintenanceError] = useState("");
-  const [deviceStatus, setDeviceStatus] = useState("UNKNOWN");
 
   // ======================================
   // GET PAIRED LOCKERS FOR LOGGED-IN USER
@@ -98,14 +87,11 @@ function LockerTelemetry() {
   // ======================================
   const loadTelemetry = useCallback(
     async (deviceUuid, pairedDevices = lockers) => {
-      // No selected locker means no telemetry should be displayed.
       if (!deviceUuid) {
         setTelemetry([]);
         return;
       }
 
-      // Verify that the selected locker belongs to the
-      // currently loaded paired-locker list.
       const isPairedLocker = pairedDevices.some(
         (locker) => locker.device_uuid === deviceUuid
       );
@@ -126,8 +112,6 @@ function LockerTelemetry() {
           ? data.telemetry
           : [];
 
-        // Keep only records belonging to the selected locker.
-        // The API request is already scoped using deviceUuid.
         const filteredRecords = records.filter(
           (record) =>
             !record.device_uuid ||
@@ -200,7 +184,6 @@ function LockerTelemetry() {
     setError("");
 
     try {
-      // Reload the paired lockers from the logged-in account.
       const devices = await loadLockers();
 
       const currentLocker = devices.find(
@@ -217,8 +200,6 @@ function LockerTelemetry() {
         return;
       }
 
-      // Pass the latest paired-locker list to avoid
-      // relying on an outdated state value.
       await loadTelemetry(targetUuid, devices);
 
       if (targetUuid !== selectedLocker) {
@@ -232,71 +213,6 @@ function LockerTelemetry() {
       );
     } finally {
       setRefreshing(false);
-    }
-  };
-
-  // ======================================
-  // MAINTENANCE MODE - MQTT
-  // ======================================
-  const handleStartMaintenance = async () => {
-    if (!selectedLocker) {
-      setMaintenanceError(
-        "Please select a paired locker first."
-      );
-      return;
-    }
-
-    try {
-      setMaintenanceLoading(true);
-      setMaintenanceError("");
-
-      const response = await startMaintenance();
-      setMaintenanceData(response);
-
-      const status = await requestDeviceStatus();
-
-      setDeviceStatus(
-        String(status).trim().toUpperCase()
-      );
-    } catch (err) {
-      console.error("Start maintenance error:", err);
-
-      setMaintenanceError(
-        err.message || "Unable to start maintenance mode."
-      );
-    } finally {
-      setMaintenanceLoading(false);
-    }
-  };
-
-  const handleStopMaintenance = async () => {
-    if (!selectedLocker) {
-      setMaintenanceError(
-        "Please select a paired locker first."
-      );
-      return;
-    }
-
-    try {
-      setMaintenanceLoading(true);
-      setMaintenanceError("");
-
-      const response = await stopMaintenance();
-      setMaintenanceData(response);
-
-      const status = await requestDeviceStatus();
-
-      setDeviceStatus(
-        String(status).trim().toUpperCase()
-      );
-    } catch (err) {
-      console.error("Stop maintenance error:", err);
-
-      setMaintenanceError(
-        err.message || "Unable to stop maintenance mode."
-      );
-    } finally {
-      setMaintenanceLoading(false);
     }
   };
 
@@ -316,18 +232,6 @@ function LockerTelemetry() {
   const isLocked = payload.solenoid_locked;
   const isDoorClosed = payload.door_closed;
   const powerSaving = payload.power_saving;
-
-  // ======================================
-  // ULTRASONIC DISTANCE
-  // ======================================
-  const distance =
-    payload.ultrasonic_distance_cm ??
-    payload.distance_cm ??
-    payload.proximity_distance_cm ??
-    payload.proximity_cm ??
-    payload.object_distance_cm ??
-    payload.distance ??
-    null;
 
   // ======================================
   // FORMAT DATE
@@ -491,128 +395,6 @@ function LockerTelemetry() {
           <span>{error}</span>
         </div>
       )}
-
-      {/* MAINTENANCE MODE */}
-      <div className="telemetry-section">
-        <div className="telemetry-section-header">
-          <div>
-            <h2>Maintenance Mode</h2>
-
-            <p>
-              Control maintenance operations and inspect raw sensor readings.
-            </p>
-          </div>
-
-          <span
-            className={`table-status ${
-              deviceStatus === "MAINTENANCE"
-                ? "table-locked"
-                : deviceStatus === "NORMAL"
-                ? "table-closed"
-                : ""
-            }`}
-          >
-            {deviceStatus}
-          </span>
-        </div>
-
-        <div
-          className="maintenance-controls"
-          style={{
-            display: "flex",
-            gap: "12px",
-            flexWrap: "wrap",
-            margin: "16px 0",
-          }}
-        >
-          <button
-            type="button"
-            className="telemetry-refresh-btn"
-            onClick={handleStartMaintenance}
-            disabled={!selectedLocker || maintenanceLoading}
-          >
-            {maintenanceLoading
-              ? "Processing..."
-              : "Start Maintenance"}
-          </button>
-
-          <button
-            type="button"
-            className="telemetry-refresh-btn"
-            onClick={handleStopMaintenance}
-            disabled={!selectedLocker || maintenanceLoading}
-          >
-            Stop Maintenance
-          </button>
-        </div>
-
-        {maintenanceError && (
-          <div className="telemetry-error">
-            <AlertCircle size={18} />
-
-            <span>{maintenanceError}</span>
-          </div>
-        )}
-
-        {maintenanceData && (
-          <div className="telemetry-overview-grid">
-            <div className="telemetry-overview-card">
-              <div className="overview-heading">
-                <Activity size={20} />
-                <span>Raw Ultrasonic</span>
-              </div>
-
-              <div className="fill-percentage">
-                {maintenanceData.raw_ultrasonic ?? "--"}
-              </div>
-            </div>
-
-            <div className="telemetry-overview-card">
-              <div className="overview-heading">
-                <Scale size={20} />
-                <span>Raw Load Cell</span>
-              </div>
-
-              <div className="fill-percentage">
-                {maintenanceData.raw_loadcell ?? "--"}
-              </div>
-            </div>
-
-            <div className="telemetry-overview-card">
-              <div className="overview-heading">
-                <DoorClosed size={20} />
-                <span>Reed Switch</span>
-              </div>
-
-              <div className="fill-percentage">
-                {String(maintenanceData.reed_switch ?? "--")}
-              </div>
-            </div>
-
-            <div className="telemetry-overview-card">
-              <div className="overview-heading">
-                <Activity size={20} />
-                <span>Master Status</span>
-              </div>
-
-              <div className="fill-percentage">
-                {String(maintenanceData.master_status ?? "--")}
-              </div>
-            </div>
-
-            <div className="telemetry-overview-card">
-              <div className="overview-heading">
-                <Activity size={20} />
-                <span>Slave Status</span>
-              </div>
-
-              <div className="fill-percentage">
-                {String(maintenanceData.slave_status ?? "--")}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* NO PAIRED LOCKERS */}
       {lockers.length === 0 && (

@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -21,7 +22,6 @@ import {
   stopMaintenance,
   requestDeviceMode,
   normalizeDeviceMode,
-  subscribeMqttEvents,
   connectLockerMqtt,
 } from "../services/locker";
 
@@ -59,24 +59,6 @@ function Dashboard({ darkMode }) {
     doorLocked: null,
     powerSaving: null,
   });
-
-  // ======================================
-  // MQTT CONNECTION STATE
-  // ======================================
-
-  const [mqttConnection, setMqttConnection] = useState("DISCONNECTED");
-  const [mqttStatusLoading, setMqttStatusLoading] = useState(false);
-  const [mqttStatusError, setMqttStatusError] = useState("");
-
-  useEffect(() => {
-    const unsubscribe = subscribeMqttEvents((event) => {
-      if (event.type === "connection") {
-        setMqttConnection(event.status);
-      }
-    });
-
-    return unsubscribe;
-  }, []);
 
   // ======================================
   // FETCH PAIRED LOCKERS
@@ -173,6 +155,9 @@ function Dashboard({ darkMode }) {
   // ======================================
   // REQUEST DEVICE MODE
   // ======================================
+
+  const [mqttStatusLoading, setMqttStatusLoading] = useState(false);
+  const [mqttStatusError, setMqttStatusError] = useState("");
 
   const handleRequestStatus = async () => {
     if (!deviceUuid) {
@@ -852,18 +837,6 @@ function Dashboard({ darkMode }) {
   };
 
   // ======================================
-  // MQTT CONNECTION DISPLAY
-  // ======================================
-
-  const mqttStatusClass =
-    mqttConnection === "CONNECTED"
-      ? "connected"
-      : mqttConnection === "RECONNECTING" ||
-        mqttConnection === "CONNECTING"
-      ? "reconnecting"
-      : "disconnected";
-
-  // ======================================
   // DASHBOARD UI
   // ======================================
 
@@ -875,15 +848,6 @@ function Dashboard({ darkMode }) {
 
         <header className="dropora-header">
           <div className="dropora-brand">DROPORA</div>
-
-          <span className={`dropora-connection ${mqttStatusClass}`}>
-            {mqttConnection === "CONNECTED"
-              ? "CONNECTED"
-              : mqttConnection === "CONNECTING" ||
-                mqttConnection === "RECONNECTING"
-              ? "CONNECTING"
-              : "DISCONNECTED"}
-          </span>
         </header>
 
         <h1 className="dropora-title">

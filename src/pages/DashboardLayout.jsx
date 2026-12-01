@@ -75,7 +75,6 @@ function DashboardLayout() {
 
           <div className="sidebar-brand-text">
             <strong>DROPORA</strong>
-            <small>SMART LOCKER</small>
           </div>
         </div>
 

@@ -1297,262 +1297,6 @@
 
 
 /* =========================================
-   DROPORA - FIXED COLLAPSIBLE SIDEBAR
-   Prevent dashboard overlap
-========================================= */
-
-@media (min-width: 751px) {
-
-  /* MAIN LAYOUT */
-  .dashboard-body {
-    display: flex;
-    flex-direction: row;
-    align-items: stretch;
-
-    width: 100%;
-    min-width: 0;
-    min-height: 100vh;
-
-    padding: 0;
-    margin: 0;
-
-    box-sizing: border-box;
-  }
-
-  /* COLLAPSED SIDEBAR */
-  .dashboard-body > .dashboard-sidebar {
-    position: relative;
-    top: auto;
-    left: auto;
-    align-self: stretch;
-
-    flex: 0 0 76px;
-    width: 76px;
-    min-width: 76px;
-    max-width: 76px;
-
-    height: auto;
-    min-height: 100vh;
-
-    padding: 20px 10px;
-
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-
-    overflow-x: hidden;
-    overflow-y: auto;
-
-    background: var(--card);
-    border-right: 1px solid var(--border);
-
-    box-sizing: border-box;
-
-    transition:
-      flex-basis 0.25s ease,
-      width 0.25s ease,
-      min-width 0.25s ease,
-      max-width 0.25s ease,
-      box-shadow 0.25s ease;
-  }
-
-  /* EXPANDED SIDEBAR */
-  .dashboard-body > .dashboard-sidebar:hover {
-    flex: 0 0 240px;
-    width: 240px;
-    min-width: 240px;
-    max-width: 240px;
-
-    box-shadow: 5px 0 18px rgba(0, 0, 0, 0.08);
-  }
-
-  /* BRAND */
-  .sidebar-brand {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-
-    min-height: 48px;
-    margin-bottom: 25px;
-    padding: 0;
-
-    white-space: nowrap;
-  }
-
-  .dashboard-sidebar:hover .sidebar-brand {
-    justify-content: flex-start;
-  }
-
-  .sidebar-brand-icon {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    flex-shrink: 0;
-  }
-
-  .sidebar-brand-icon svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  .sidebar-brand-text {
-    width: 0;
-    opacity: 0;
-    visibility: hidden;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-
-  .dashboard-sidebar:hover .sidebar-brand-text {
-    width: auto;
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .sidebar-brand-text strong {
-    font-size: 15px;
-    font-weight: 500;
-  }
-
-  .sidebar-brand-text small {
-    font-size: 9px;
-    font-weight: 400;
-  }
-
-  /* NAVIGATION */
-  .sidebar-navigation {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    width: 100%;
-    min-width: 0;
-  }
-
-  /* LINKS */
-  .dashboard-sidebar .sidebar-link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 13px;
-
-    width: 100%;
-    min-width: 0;
-    height: 46px;
-    min-height: 46px;
-
-    margin: 0;
-    padding: 0;
-
-    border-radius: 11px;
-    box-sizing: border-box;
-
-    font-size: 13px;
-    font-weight: 400;
-    white-space: nowrap;
-  }
-
-  .dashboard-sidebar:hover .sidebar-link {
-    justify-content: flex-start;
-    padding: 0 13px;
-  }
-
-  /* ICONS */
-  .dashboard-sidebar .sidebar-link svg {
-    display: block;
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-
-    flex-shrink: 0;
-    margin: 0;
-  }
-
-  /* HIDDEN TEXT */
-  .dashboard-sidebar .sidebar-link span {
-    display: block;
-
-    width: 0;
-    opacity: 0;
-    visibility: hidden;
-    overflow: hidden;
-
-    font-size: 13px;
-    font-weight: 400;
-  }
-
-  /* VISIBLE TEXT */
-  .dashboard-sidebar:hover .sidebar-link span {
-    width: auto;
-    opacity: 1;
-    visibility: visible;
-  }
-
-  /* SPACER */
-  .sidebar-spacer {
-    flex: 1;
-    min-height: 25px;
-  }
-
-  /* LOGOUT AND DELETE */
-  .dashboard-sidebar .sidebar-logout,
-  .dashboard-sidebar .sidebar-delete-account {
-    justify-content: center;
-    margin-top: 5px;
-  }
-
-  .dashboard-sidebar:hover .sidebar-logout,
-  .dashboard-sidebar:hover .sidebar-delete-account {
-    justify-content: flex-start;
-    padding: 0 13px;
-  }
-
-  /* HIDE SIDEBAR SCROLLBAR */
-  .dashboard-sidebar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .dashboard-sidebar {
-    scrollbar-width: none;
-  }
-
-  /* MAIN CONTENT */
-  .dashboard-body > .dashboard-page-content {
-    position: relative;
-
-    flex: 1 1 0;
-    width: auto;
-    min-width: 0;
-    max-width: none;
-
-    min-height: 100vh;
-    margin: 0;
-    padding: 2px;
-
-    box-sizing: border-box;
-    overflow-x: hidden;
-  }
-
-  /* CONTENT INSIDE OUTLET */
-  .dashboard-page-content > * {
-    min-width: 0;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  /* DARK MODE */
-  .app.dark .dashboard-sidebar {
-    background: var(--card-bg);
-    border-right-color: #302b36;
-  }
-}
-
-/* =========================================
    MOBILE - PRESERVE BOTTOM NAVIGATION
 ========================================= */
 
@@ -1594,5 +1338,374 @@
     opacity: 1;
     visibility: visible;
     overflow: visible;
+  }
+}
+
+/* =========================================
+   MOBILE - KEEP BOTTOM NAVIGATION
+========================================= */
+
+@media (max-width: 750px) {
+  .dashboard-body > .dashboard-sidebar {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+
+    z-index: 1000;
+  }
+
+  .dashboard-body > .dashboard-page-content {
+    width: 100%;
+    margin-left: 0;
+    padding-bottom: 85px;
+  }
+}
+
+/* =========================================
+   DROPORA - FIXED ICON SIDEBAR
+   No blank space or content overlap
+========================================= */
+
+@media (min-width: 751px) {
+
+  .dashboard-body {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+  }
+
+  /* FIXED SIDEBAR */
+  .dashboard-body .dashboard-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+
+    width: 76px !important;
+    min-width: 76px !important;
+    max-width: 76px !important;
+
+    height: 100vh !important;
+    min-height: 100vh !important;
+
+    flex: 0 0 76px !important;
+
+    padding: 15px 10px !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+
+    box-sizing: border-box !important;
+    z-index: 1000 !important;
+  }
+
+  /* KEEP BRAND ICON CENTERED */
+  .dashboard-sidebar .sidebar-brand {
+    justify-content: center !important;
+    margin-bottom: 25px !important;
+  }
+
+  .dashboard-sidebar .sidebar-brand-text {
+    display: none !important;
+  }
+
+  /* CENTER NAVIGATION ICONS */
+  .dashboard-sidebar .sidebar-link {
+    width: 100% !important;
+    min-width: 0 !important;
+
+    justify-content: center !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+
+  .dashboard-sidebar .sidebar-link span {
+    display: none !important;
+  }
+
+  .dashboard-sidebar .sidebar-link svg {
+    flex-shrink: 0 !important;
+  }
+
+  /* HIDE NAVIGATION LABEL */
+  .dashboard-sidebar .sidebar-label {
+    display: none !important;
+  }
+
+  /* MAIN CONTENT */
+  .dashboard-body > .dashboard-page-content {
+    flex: 1 1 auto !important;
+    width: calc(100% - 76px) !important;
+    min-width: 0 !important;
+
+    margin-left: 76px !important;
+    padding: 2px !important;
+
+    box-sizing: border-box !important;
+  }
+
+  .dashboard-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dashboard-sidebar {
+    scrollbar-width: none;
+  }
+}
+
+/* =========================================
+   MOBILE - BOTTOM NAVIGATION
+========================================= */
+
+@media (max-width: 750px) {
+
+  .dashboard-body {
+    display: block !important;
+  }
+
+  .dashboard-body .dashboard-sidebar {
+    position: fixed !important;
+
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+
+    flex: none !important;
+    z-index: 1000 !important;
+  }
+
+  .dashboard-sidebar .sidebar-brand {
+    display: none !important;
+  }
+
+  .dashboard-sidebar .sidebar-link span {
+    display: block !important;
+  }
+
+  .dashboard-body > .dashboard-page-content {
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding-bottom: 85px !important;
+  }
+}
+/* =========================================
+   DROPORA - FIXED COLLAPSIBLE SIDEBAR
+========================================= */
+
+@media (min-width: 751px) {
+
+  .dashboard-body {
+    display: flex !important;
+    width: 100% !important;
+    min-height: 100vh !important;
+    align-items: stretch !important;
+  }
+
+  /* SIDEBAR - COLLAPSED */
+  .dashboard-body > .dashboard-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+
+    width: 76px !important;
+    min-width: 76px !important;
+    max-width: 76px !important;
+
+    height: 100vh !important;
+    min-height: 100vh !important;
+
+    padding: 15px 10px !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+
+    box-sizing: border-box !important;
+    z-index: 1000 !important;
+
+    transition:
+      width 0.25s ease,
+      max-width 0.25s ease,
+      box-shadow 0.25s ease !important;
+  }
+
+  /* SIDEBAR - EXPANDED ON HOVER */
+  .dashboard-body > .dashboard-sidebar:hover {
+    width: 240px !important;
+    min-width: 240px !important;
+    max-width: 240px !important;
+
+    box-shadow: 5px 0 18px rgba(0, 0, 0, 0.10);
+  }
+
+  /* BRAND */
+  .dashboard-sidebar .sidebar-brand {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 12px !important;
+    white-space: nowrap;
+  }
+
+  .dashboard-sidebar:hover .sidebar-brand {
+    justify-content: flex-start !important;
+  }
+
+  .dashboard-sidebar .sidebar-brand-text {
+    display: block !important;
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    overflow: hidden;
+    transition: opacity 0.2s ease;
+  }
+
+  .dashboard-sidebar:hover .sidebar-brand-text {
+    width: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* NAVIGATION LINKS */
+  .dashboard-sidebar .sidebar-link {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 13px !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+
+    white-space: nowrap;
+  }
+
+  .dashboard-sidebar:hover .sidebar-link {
+    justify-content: flex-start !important;
+    padding: 0 13px !important;
+  }
+
+  /* NAVIGATION TEXT */
+  .dashboard-sidebar .sidebar-link span {
+    display: block !important;
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    overflow: hidden;
+    transition: opacity 0.2s ease;
+  }
+
+  .dashboard-sidebar:hover .sidebar-link span {
+    width: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* ICONS */
+  .dashboard-sidebar .sidebar-link svg {
+    flex-shrink: 0 !important;
+  }
+
+  /* HIDE LABEL */
+  .dashboard-sidebar .sidebar-label {
+    display: none !important;
+  }
+
+  /* LOGOUT AND DELETE ACCOUNT */
+  .dashboard-sidebar .sidebar-logout,
+  .dashboard-sidebar .sidebar-delete-account {
+    justify-content: center !important;
+  }
+
+  .dashboard-sidebar:hover .sidebar-logout,
+  .dashboard-sidebar:hover .sidebar-delete-account {
+    justify-content: flex-start !important;
+    padding: 0 13px !important;
+  }
+
+  /* MAIN CONTENT - NEVER SHIFTS */
+  .dashboard-body > .dashboard-page-content {
+    flex: 1 1 auto !important;
+    width: calc(100% - 76px) !important;
+    min-width: 0 !important;
+    margin-left: 76px !important;
+    box-sizing: border-box !important;
+  }
+
+  /* SCROLLBAR */
+  .dashboard-sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dashboard-sidebar {
+    scrollbar-width: none;
+  }
+}
+
+/* =========================================
+   MOBILE - BOTTOM NAVIGATION
+========================================= */
+
+@media (max-width: 750px) {
+  .dashboard-body {
+    display: block !important;
+  }
+
+  .dashboard-body > .dashboard-sidebar {
+    position: fixed !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+
+    height: auto !important;
+    min-height: 0 !important;
+
+    z-index: 1000 !important;
+  }
+
+  .dashboard-sidebar .sidebar-brand {
+    display: none !important;
+  }
+
+  .dashboard-sidebar .sidebar-link span {
+    display: block !important;
+    width: auto;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .dashboard-body > .dashboard-page-content {
+    width: 100% !important;
+    margin-left: 0 !important;
+    padding-bottom: 85px !important;
   }
 }
