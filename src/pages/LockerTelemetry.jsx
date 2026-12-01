@@ -31,6 +31,7 @@ function LockerTelemetry() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  
   // ======================================
   // GET PAIRED LOCKERS FOR LOGGED-IN USER
   // ======================================
@@ -233,6 +234,50 @@ function LockerTelemetry() {
   const isDoorClosed = payload.door_closed;
   const powerSaving = payload.power_saving;
 
+
+  // ======================================
+// FILL LEVEL COLOR
+// ======================================
+const getFillLevelStatus = (value) => {
+  const percentage = Math.min(
+    Math.max(Number(value) || 0, 0),
+    100
+  );
+
+  if (percentage >= 75) {
+    return {
+      label: percentage >= 100 ? "Full" : "Nearly Full",
+      className: "fill-critical",
+    };
+  }
+
+  if (percentage >= 50) {
+    return {
+      label: "High",
+      className: "fill-high",
+    };
+  }
+
+  if (percentage >= 25) {
+    return {
+      label: "Moderate",
+      className: "fill-medium",
+    };
+  }
+
+  return {
+    label: "Low",
+    className: "fill-low",
+  };
+};
+
+const fillStatus =
+  fillPercent !== undefined && fillPercent !== null
+    ? getFillLevelStatus(fillPercent)
+    : {
+        label: "No data",
+        className: "fill-unknown",
+      };
   // ======================================
   // FORMAT DATE
   // ======================================
@@ -532,42 +577,39 @@ function LockerTelemetry() {
             <div className="telemetry-overview-grid">
 
               {/* FILL LEVEL */}
-              <div className="telemetry-overview-card">
-                <div className="overview-heading">
-                  <Package size={20} />
+<div className={`telemetry-overview-card ${fillStatus.className}`}>
+  <div className="overview-heading">
+    <Package size={20} />
+    <span>Locker Fill Level</span>
+  </div>
 
-                  <span>Locker Fill Level</span>
-                </div>
+  <div className="fill-percentage">
+    <strong>
+      {fillPercent !== undefined && fillPercent !== null
+        ? `${fillPercent}%`
+        : "--"}
+    </strong>
 
-                <div className="fill-percentage">
-                  {fillPercent !== undefined &&
-                  fillPercent !== null
-                    ? `${fillPercent}%`
-                    : "--"}
-                </div>
+    <span className="fill-level-label">
+      {fillStatus.label}
+    </span>
+  </div>
 
-                <div className="fill-bar">
-                  <div
-                    className="fill-bar-inner"
-                    style={{
-                      width: `${
-                        fillPercent !== undefined &&
-                        fillPercent !== null
-                          ? Math.min(
-                              Math.max(
-                                Number(fillPercent) || 0,
-                                0
-                              ),
-                              100
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
+  <div className="fill-bar">
+    <div
+      className="fill-bar-inner"
+      style={{
+        width: `${
+          fillPercent !== undefined && fillPercent !== null
+            ? Math.min(Math.max(Number(fillPercent) || 0, 0), 100)
+            : 0
+        }%`,
+      }}
+    />
+  </div>
 
-                <p>Estimated locker occupancy</p>
-              </div>
+  <p>Estimated locker occupancy</p>
+</div>
 
               {/* POWER SAVING */}
               <div className="telemetry-overview-card">

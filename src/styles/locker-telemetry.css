@@ -344,7 +344,81 @@
  
   transition: width 0.4s ease; 
 } 
- 
+ /* ======================================
+   LOCKER FILL LEVEL INDICATOR
+====================================== */
+
+.telemetry-overview-card .fill-percentage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.fill-percentage strong {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fill-level-label {
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* LOW: 0–24% */
+
+.fill-low .fill-bar-inner {
+  background: #22c55e;
+}
+
+.fill-low .fill-level-label {
+  color: #16a34a;
+  background: rgba(34, 197, 94, 0.13);
+}
+
+/* MODERATE: 25–49% */
+
+.fill-medium .fill-bar-inner {
+  background: #eab308;
+}
+
+.fill-medium .fill-level-label {
+  color: #ca8a04;
+  background: rgba(234, 179, 8, 0.15);
+}
+
+/* HIGH: 50–74% */
+
+.fill-high .fill-bar-inner {
+  background: #f97316;
+}
+
+.fill-high .fill-level-label {
+  color: #ea580c;
+  background: rgba(249, 115, 22, 0.15);
+}
+
+/* NEARLY FULL / FULL: 75–100% */
+
+.fill-critical .fill-bar-inner {
+  background: #ef4444;
+}
+
+.fill-critical .fill-level-label {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.13);
+}
+
+/* NO DATA */
+
+.fill-unknown .fill-level-label {
+  color: var(--muted);
+  background: rgba(120, 120, 120, 0.12);
+}
 .telemetry-overview-card p { 
   font-size: 13px; 
  
