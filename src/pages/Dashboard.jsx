@@ -11,6 +11,8 @@ import {
   Moon,
   LoaderCircle,
   RefreshCw,
+  DoorOpen,
+  DoorClosed,
 } from "lucide-react";
 
 import {
@@ -314,6 +316,136 @@ function Dashboard({ darkMode }) {
 
     return () => clearInterval(interval);
   }, [deviceUuid, fetchTelemetry]);
+
+  // ======================================
+  // DOOR EVENT HISTORY
+  // ======================================
+
+  const [doorEvents, setDoorEvents] = useState([]);
+  const [doorLoading, setDoorLoading] = useState(false);
+  const [doorError, setDoorError] = useState("");
+
+  const [doorPagination, setDoorPagination] = useState({
+    offset: 0,
+    limit: 10,
+    total: 0,
+    has_more: false,
+    next_offset: null,
+  });
+
+  const doorRequestRef = useRef(false);
+
+  const fetchDoorEvents = useCallback(
+    async (offset = 0, append = false) => {
+      if (!deviceUuid) {
+        setDoorEvents([]);
+        setDoorError("");
+        setDoorPagination({
+          offset: 0,
+          limit: 10,
+          total: 0,
+          has_more: false,
+          next_offset: null,
+        });
+        return;
+      }
+
+      if (doorRequestRef.current) return;
+      doorRequestRef.current = true;
+
+      try {
+        setDoorLoading(true);
+        setDoorError("");
+
+        const token = localStorage.getItem("accessToken");
+
+        if (!token) {
+          throw new Error("Please log in to view door event history.");
+        }
+
+        const response = await fetch(
+          `${API_BASE}/api/telemetry/${encodeURIComponent(
+            deviceUuid
+          )}/door-events?offset=${offset}&limit=10`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+          }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Unable to load door event history.");
+        }
+
+        const events = Array.isArray(data.door_events)
+          ? data.door_events
+          : [];
+
+        setDoorEvents((previous) => {
+          if (!append) return events;
+
+          const existingIds = new Set(
+            previous.map((event) => event.id)
+          );
+
+          return [
+            ...previous,
+            ...events.filter((event) => !existingIds.has(event.id)),
+          ];
+        });
+
+        setDoorPagination(
+          data.pagination || {
+            offset,
+            limit: 10,
+            total: events.length,
+            has_more: false,
+            next_offset: null,
+          }
+        );
+      } catch (error) {
+        console.error("Fetch door event history error:", error);
+
+        setDoorError(
+          error.message || "Unable to load door event history."
+        );
+      } finally {
+        doorRequestRef.current = false;
+        setDoorLoading(false);
+      }
+    },
+    [deviceUuid]
+  );
+
+  useEffect(() => {
+    if (!deviceUuid) {
+      setDoorEvents([]);
+      setDoorError("");
+
+      setDoorPagination({
+        offset: 0,
+        limit: 10,
+        total: 0,
+        has_more: false,
+        next_offset: null,
+      });
+
+      return;
+    }
+
+    fetchDoorEvents(0, false);
+
+    const interval = setInterval(() => {
+      fetchDoorEvents(0, false);
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, [deviceUuid, fetchDoorEvents]);
 
   // ======================================
   // SLEEP HISTORY
@@ -1037,6 +1169,125 @@ function Dashboard({ darkMode }) {
               ? "Requesting..."
               : "Request Device Status"}
           </button>
+        </section>
+
+        {/* DOOR EVENT HISTORY */}
+
+        <section className="dropora-panel dropora-extra-panel">
+          <div className="dropora-section-heading">
+            <div>
+              <h2>Door Event History</h2>
+              <p>Records when your locker door was opened and closed.</p>
+            </div>
+
+            <button
+              type="button"
+              className="dropora-small-button"
+              onClick={() => fetchDoorEvents(0, false)}
+              disabled={!deviceUuid || doorLoading}
+            >
+              {doorLoading ? (
+                <LoaderCircle size={15} className="spin" />
+              ) : (
+                <RefreshCw size={15} />
+              )}
+              Refresh
+            </button>
+          </div>
+
+          {!deviceUuid ? (
+            <p className="dropora-history-message">
+              Pair a locker to view its door event history.
+            </p>
+          ) : doorError ? (
+            <div className="dropora-history-message">
+              <p>{doorError}</p>
+
+              <button
+                type="button"
+                className="dropora-small-button"
+                onClick={() => fetchDoorEvents(0, false)}
+                disabled={doorLoading}
+              >
+                Try Again
+              </button>
+            </div>
+          ) : doorLoading && doorEvents.length === 0 ? (
+            <p className="dropora-history-message">
+              Loading door event history...
+            </p>
+          ) : doorEvents.length === 0 ? (
+            <p className="dropora-history-message">
+              No door events recorded yet.
+            </p>
+          ) : (
+            <div className="dropora-table-wrap">
+              <table className="dropora-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>Date and Time</th>
+                    <th>Method</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {doorEvents.map((event) => {
+                    const isOpened =
+                      String(event.event_type || "").toLowerCase() === "opened";
+
+                    return (
+                      <tr key={event.id}>
+                        <td data-label="Event">
+                          <span
+                            className={`dropora-parcel-status ${
+                              isOpened ? "ready" : "collected"
+                            }`}
+                          >
+                            {isOpened ? (
+                              <DoorOpen size={14} />
+                            ) : (
+                              <DoorClosed size={14} />
+                            )}
+
+                            {isOpened ? "Opened" : "Closed"}
+                          </span>
+                        </td>
+
+                        <td data-label="Date and Time">
+                          {formatSleepDate(event.occurred_at)}
+                        </td>
+
+                        <td data-label="Method">
+                          {event.method
+                            ? event.method.charAt(0).toUpperCase() +
+                              event.method.slice(1)
+                            : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {doorPagination.has_more && (
+            <button
+              type="button"
+              className="dropora-secondary-button"
+              onClick={() =>
+                fetchDoorEvents(
+                  doorPagination.next_offset ??
+                    doorPagination.offset + doorPagination.limit,
+                  true
+                )
+              }
+              disabled={doorLoading}
+            >
+              {doorLoading ? "Loading..." : "Load More"}
+            </button>
+          )}
         </section>
 
         {/* PARCEL HISTORY */}

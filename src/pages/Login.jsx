@@ -139,15 +139,7 @@ function Login() {
 
             <div className="form-group">
 
-              <div className="form-label-row">
-
-                <label>Password</label>
-
-                <Link to="/forgot-password">
-                  Forgot Password?
-                </Link>
-
-              </div>
+             
 
               <div className="input-wrapper">
 
