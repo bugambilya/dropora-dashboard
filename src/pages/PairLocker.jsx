@@ -10,7 +10,7 @@ import {
   Copy,
 } from "lucide-react";
 
-import { generatePairingCode } from "../services/locker";
+import { generatePairingCode } from "../services/locker.jsx";
 
 function PairLocker() {
   const navigate = useNavigate();

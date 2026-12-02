@@ -22,7 +22,7 @@ import {
   requestDeviceMode,
   normalizeDeviceMode,
   connectLockerMqtt,
-} from "../services/locker";
+} from "../services/locker.jsx";
 
 import { getDeliveries } from "../services/deliveryService";
 import { getSleepEvents } from "../services/sleepEventService";

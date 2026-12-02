@@ -10,7 +10,8 @@ import {
   startMaintenance,
   stopMaintenance,
   requestDeviceStatus,
-} from "../services/locker";
+  getCurrentMaintenanceData
+} from "../services/locker.jsx";
 
 import {
   Activity,
@@ -158,6 +159,19 @@ function LockerTelemetry() {
     initialize();
   }, [loadLockers]);
 
+  useEffect(() => {
+
+    const sampleFunc = ()=>{
+
+      setMaintenanceData(getCurrentMaintenanceData());
+
+    }
+
+    setInterval(sampleFunc, 1000)
+
+
+  }, [])
+
   // ======================================
   // LOAD TELEMETRY WHEN SELECTED LOCKER CHANGES
   // ======================================
@@ -192,6 +206,7 @@ function LockerTelemetry() {
   const handleRefresh = async () => {
     setRefreshing(true);
     setError("");
+    setMaintenanceData(currentMaintenanceData)
 
     try {
       const devices = await loadLockers();
@@ -242,7 +257,10 @@ function LockerTelemetry() {
       setMaintenanceError("");
 
       const response = await startMaintenance();
+
+      console.log("Start maintenance response:", response);
       setMaintenanceData(response);
+      
 
       const status = await requestDeviceStatus();
 
@@ -515,15 +533,6 @@ const fillStatus =
           )}
         </div>
       </div>
-
-      {/* ERROR */}
-      {error && (
-        <div className="telemetry-error">
-          <AlertCircle size={18} />
-
-          <span>{error}</span>
-        </div>
-      )}
  {/* MAINTENANCE MODE */}
       <div className="telemetry-section">
         <div className="telemetry-section-header">
@@ -595,7 +604,7 @@ const fillStatus =
               </div>
 
               <div className="fill-percentage">
-                {maintenanceData.raw_ultrasonic ?? "--"}
+                {maintenanceData.raw_ultrasonic_us ?? "--"}
               </div>
             </div>
 
