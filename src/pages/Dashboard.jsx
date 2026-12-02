@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -32,6 +31,44 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
 function Dashboard({ darkMode }) {
   const navigate = useNavigate();
+
+  // ======================================
+  // BUTTON COOLDOWN (7 SECONDS)
+  // ======================================
+
+  const [cooldowns, setCooldowns] = useState({});
+  const cooldownTimersRef = useRef({});
+
+  const triggerCooldown = useCallback((buttonKey) => {
+    setCooldowns((prev) => ({ ...prev, [buttonKey]: 7 }));
+
+    if (cooldownTimersRef.current[buttonKey]) {
+      clearInterval(cooldownTimersRef.current[buttonKey]);
+    }
+
+    cooldownTimersRef.current[buttonKey] = setInterval(() => {
+      setCooldowns((prev) => {
+        const current = prev[buttonKey] || 0;
+        if (current <= 1) {
+          clearInterval(cooldownTimersRef.current[buttonKey]);
+          delete cooldownTimersRef.current[buttonKey];
+          const updated = { ...prev };
+          delete updated[buttonKey];
+          return updated;
+        }
+        return { ...prev, [buttonKey]: current - 1 };
+      });
+    }, 1000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(cooldownTimersRef.current).forEach(clearInterval);
+    };
+  }, []);
+
+  const isCoolingDown = (buttonKey) => Boolean(cooldowns[buttonKey]);
+  const getCooldownSeconds = (buttonKey) => cooldowns[buttonKey] || 0;
 
   // ======================================
   // LOCKER STATE
@@ -160,6 +197,8 @@ function Dashboard({ darkMode }) {
   const [mqttStatusError, setMqttStatusError] = useState("");
 
   const handleRequestStatus = async () => {
+    triggerCooldown("requestStatus");
+
     if (!deviceUuid) {
       setMqttStatusError("Please pair a locker first.");
       return;
@@ -617,6 +656,7 @@ function Dashboard({ darkMode }) {
   // ======================================
 
   const toggleRequestedLock = () => {
+    triggerCooldown("toggleLock");
     setRemoteDraft((previous) => ({
       ...previous,
       doorLocked: !requestedLock,
@@ -624,6 +664,7 @@ function Dashboard({ darkMode }) {
   };
 
   const toggleRequestedSleep = () => {
+    triggerCooldown("toggleSleep");
     setRemoteDraft((previous) => ({
       ...previous,
       powerSaving: !requestedSleep,
@@ -631,6 +672,8 @@ function Dashboard({ darkMode }) {
   };
 
   const handleRemoteRequest = async () => {
+    triggerCooldown("sendRemote");
+
     if (!deviceUuid) {
       setControlError("Please pair a locker first.");
       return;
@@ -690,6 +733,8 @@ function Dashboard({ darkMode }) {
   // ======================================
 
   const handleMaintenanceStart = async () => {
+    triggerCooldown("maintenanceStart");
+
     if (!deviceUuid) {
       setControlError("Please pair a locker first.");
       return;
@@ -719,6 +764,8 @@ function Dashboard({ darkMode }) {
   };
 
   const handleMaintenanceStop = async () => {
+    triggerCooldown("maintenanceStop");
+
     if (!deviceUuid) {
       setControlError("Please pair a locker first.");
       return;
@@ -897,10 +944,18 @@ function Dashboard({ darkMode }) {
             type="button"
             className="dropora-control-row"
             onClick={toggleRequestedLock}
-            disabled={!deviceUuid || isControlling || isChangingMode}
+            disabled={
+              !deviceUuid ||
+              isControlling ||
+              isChangingMode ||
+              isCoolingDown("toggleLock")
+            }
           >
             <span>
               {requestedLock ? "Lock" : "Unlock"}
+              {isCoolingDown("toggleLock")
+                ? ` (${getCooldownSeconds("toggleLock")}s)`
+                : ""}
             </span>
 
             <span
@@ -916,10 +971,18 @@ function Dashboard({ darkMode }) {
             type="button"
             className="dropora-control-row"
             onClick={toggleRequestedSleep}
-            disabled={!deviceUuid || isControlling || isChangingMode}
+            disabled={
+              !deviceUuid ||
+              isControlling ||
+              isChangingMode ||
+              isCoolingDown("toggleSleep")
+            }
           >
             <span>
               {requestedSleep ? "Sleep" : "Normal Mode"}
+              {isCoolingDown("toggleSleep")
+                ? ` (${getCooldownSeconds("toggleSleep")}s)`
+                : ""}
             </span>
 
             <span
@@ -939,6 +1002,7 @@ function Dashboard({ darkMode }) {
               !deviceUuid ||
               isControlling ||
               isChangingMode ||
+              isCoolingDown("sendRemote") ||
               (typeof solenoidLocked !== "boolean" &&
                 lockOverride === null &&
                 remoteDraft.doorLocked === null)
@@ -949,6 +1013,8 @@ function Dashboard({ darkMode }) {
                 <LoaderCircle size={17} className="spin" />
                 Sending Request...
               </>
+            ) : isCoolingDown("sendRemote") ? (
+              `Wait ${getCooldownSeconds("sendRemote")}s...`
             ) : (
               "Send Remote Request"
             )}
@@ -975,11 +1041,14 @@ function Dashboard({ darkMode }) {
                 !deviceUuid ||
                 isChangingMode ||
                 isControlling ||
-                deviceMode === "MAINTENANCE"
+                deviceMode === "MAINTENANCE" ||
+                isCoolingDown("maintenanceStart")
               }
             >
               {isChangingMode && deviceMode !== "MAINTENANCE" ? (
                 <LoaderCircle size={17} className="spin" />
+              ) : isCoolingDown("maintenanceStart") ? (
+                `Start (${getCooldownSeconds("maintenanceStart")}s)`
               ) : (
                 "Start"
               )}
@@ -993,11 +1062,14 @@ function Dashboard({ darkMode }) {
                 !deviceUuid ||
                 isChangingMode ||
                 isControlling ||
-                deviceMode !== "MAINTENANCE"
+                deviceMode !== "MAINTENANCE" ||
+                isCoolingDown("maintenanceStop")
               }
             >
               {isChangingMode && deviceMode === "MAINTENANCE" ? (
                 <LoaderCircle size={17} className="spin" />
+              ) : isCoolingDown("maintenanceStop") ? (
+                `Stop (${getCooldownSeconds("maintenanceStop")}s)`
               ) : (
                 "Stop"
               )}
@@ -1118,19 +1190,31 @@ function Dashboard({ darkMode }) {
           <button
             type="button"
             className="dropora-secondary-button"
-            onClick={() => navigate("/pair-locker")}
+            disabled={isCoolingDown("pairAnother")}
+            onClick={() => {
+              triggerCooldown("pairAnother");
+              navigate("/pair-locker");
+            }}
           >
-            Pair Another Locker
+            {isCoolingDown("pairAnother")
+              ? `Pair Another Locker (${getCooldownSeconds("pairAnother")}s)`
+              : "Pair Another Locker"}
           </button>
 
           <button
             type="button"
             className="dropora-secondary-button"
             onClick={handleRequestStatus}
-            disabled={!deviceUuid || mqttStatusLoading}
+            disabled={
+              !deviceUuid ||
+              mqttStatusLoading ||
+              isCoolingDown("requestStatus")
+            }
           >
             {mqttStatusLoading
               ? "Requesting..."
+              : isCoolingDown("requestStatus")
+              ? `Request Device Status (${getCooldownSeconds("requestStatus")}s)`
               : "Request Device Status"}
           </button>
         </section>
@@ -1170,10 +1254,15 @@ function Dashboard({ darkMode }) {
               <button
                 type="button"
                 className="dropora-small-button"
-                onClick={() => fetchDoorEvents(0, false)}
-                disabled={doorLoading}
+                onClick={() => {
+                  triggerCooldown("doorTryAgain");
+                  fetchDoorEvents(0, false);
+                }}
+                disabled={doorLoading || isCoolingDown("doorTryAgain")}
               >
-                Try Again
+                {isCoolingDown("doorTryAgain")
+                  ? `Try Again (${getCooldownSeconds("doorTryAgain")}s)`
+                  : "Try Again"}
               </button>
             </div>
           ) : doorLoading && doorEvents.length === 0 ? (
@@ -1240,16 +1329,21 @@ function Dashboard({ darkMode }) {
             <button
               type="button"
               className="dropora-secondary-button"
-              onClick={() =>
+              onClick={() => {
+                triggerCooldown("doorLoadMore");
                 fetchDoorEvents(
                   doorPagination.next_offset ??
                     doorPagination.offset + doorPagination.limit,
                   true
-                )
-              }
-              disabled={doorLoading}
+                );
+              }}
+              disabled={doorLoading || isCoolingDown("doorLoadMore")}
             >
-              {doorLoading ? "Loading..." : "Load More"}
+              {doorLoading
+                ? "Loading..."
+                : isCoolingDown("doorLoadMore")
+                ? `Load More (${getCooldownSeconds("doorLoadMore")}s)`
+                : "Load More"}
             </button>
           )}
         </section>
@@ -1266,9 +1360,15 @@ function Dashboard({ darkMode }) {
             <button
               type="button"
               className="dropora-small-button"
-              onClick={() => navigate("/delivery-history")}
+              disabled={isCoolingDown("viewAllParcels")}
+              onClick={() => {
+                triggerCooldown("viewAllParcels");
+                navigate("/delivery-history");
+              }}
             >
-              View All
+              {isCoolingDown("viewAllParcels")
+                ? `View All (${getCooldownSeconds("viewAllParcels")}s)`
+                : "View All"}
               <ChevronRight size={16} />
             </button>
           </div>
@@ -1284,9 +1384,15 @@ function Dashboard({ darkMode }) {
               <button
                 type="button"
                 className="dropora-small-button"
-                onClick={fetchParcelHistory}
+                disabled={isCoolingDown("parcelTryAgain")}
+                onClick={() => {
+                  triggerCooldown("parcelTryAgain");
+                  fetchParcelHistory();
+                }}
               >
-                Try Again
+                {isCoolingDown("parcelTryAgain")
+                  ? `Try Again (${getCooldownSeconds("parcelTryAgain")}s)`
+                  : "Try Again"}
               </button>
             </div>
           ) : parcelHistory.length === 0 ? (
@@ -1380,10 +1486,15 @@ function Dashboard({ darkMode }) {
               <button
                 type="button"
                 className="dropora-small-button"
-                onClick={() => fetchSleepEvents(0, false)}
-                disabled={sleepLoading}
+                onClick={() => {
+                  triggerCooldown("sleepTryAgain");
+                  fetchSleepEvents(0, false);
+                }}
+                disabled={sleepLoading || isCoolingDown("sleepTryAgain")}
               >
-                Try Again
+                {isCoolingDown("sleepTryAgain")
+                  ? `Try Again (${getCooldownSeconds("sleepTryAgain")}s)`
+                  : "Try Again"}
               </button>
             </div>
           ) : sleepLoading && sleepEvents.length === 0 ? (
@@ -1441,17 +1552,22 @@ function Dashboard({ darkMode }) {
             <button
               type="button"
               className="dropora-secondary-button"
-              onClick={() =>
+              onClick={() => {
+                triggerCooldown("sleepLoadMore");
                 fetchSleepEvents(
                   sleepPagination.next_offset ??
                     sleepPagination.offset +
                       sleepPagination.limit,
                   true
-                )
-              }
-              disabled={sleepLoading}
+                );
+              }}
+              disabled={sleepLoading || isCoolingDown("sleepLoadMore")}
             >
-              {sleepLoading ? "Loading..." : "Load More"}
+              {sleepLoading
+                ? "Loading..."
+                : isCoolingDown("sleepLoadMore")
+                ? `Load More (${getCooldownSeconds("sleepLoadMore")}s)`
+                : "Load More"}
             </button>
           )}
         </section>
