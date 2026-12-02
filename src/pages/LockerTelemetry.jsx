@@ -7,6 +7,12 @@ import {
 } from "../services/telemetryService";
 
 import {
+  startMaintenance,
+  stopMaintenance,
+  requestDeviceStatus,
+} from "../services/locker";
+
+import {
   Activity,
   RefreshCw,
   Scale,
@@ -31,7 +37,10 @@ function LockerTelemetry() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  
+  const [maintenanceData, setMaintenanceData] = useState(null);
+  const [maintenanceLoading, setMaintenanceLoading] = useState(false);
+  const [maintenanceError, setMaintenanceError] = useState("");
+  const [deviceStatus, setDeviceStatus] = useState("UNKNOWN");
   // ======================================
   // GET PAIRED LOCKERS FOR LOGGED-IN USER
   // ======================================
@@ -218,6 +227,70 @@ function LockerTelemetry() {
   };
 
   // ======================================
+  // MAINTENANCE MODE - MQTT
+  // ======================================
+  const handleStartMaintenance = async () => {
+    if (!selectedLocker) {
+      setMaintenanceError(
+        "Please select a paired locker first."
+      );
+      return;
+    }
+
+    try {
+      setMaintenanceLoading(true);
+      setMaintenanceError("");
+
+      const response = await startMaintenance();
+      setMaintenanceData(response);
+
+      const status = await requestDeviceStatus();
+
+      setDeviceStatus(
+        String(status).trim().toUpperCase()
+      );
+    } catch (err) {
+      console.error("Start maintenance error:", err);
+
+      setMaintenanceError(
+        err.message || "Unable to start maintenance mode."
+      );
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+
+  const handleStopMaintenance = async () => {
+    if (!selectedLocker) {
+      setMaintenanceError(
+        "Please select a paired locker first."
+      );
+      return;
+    }
+
+    try {
+      setMaintenanceLoading(true);
+      setMaintenanceError("");
+
+      const response = await stopMaintenance();
+      setMaintenanceData(response);
+
+      const status = await requestDeviceStatus();
+
+      setDeviceStatus(
+        String(status).trim().toUpperCase()
+      );
+    } catch (err) {
+      console.error("Stop maintenance error:", err);
+
+      setMaintenanceError(
+        err.message || "Unable to stop maintenance mode."
+      );
+    } finally {
+      setMaintenanceLoading(false);
+    }
+  };
+  // ======================================
   // LATEST TELEMETRY
   // ======================================
   const latest =
@@ -234,6 +307,17 @@ function LockerTelemetry() {
   const isDoorClosed = payload.door_closed;
   const powerSaving = payload.power_saving;
 
+ // ======================================
+  // ULTRASONIC DISTANCE
+  // ======================================
+  const distance =
+    payload.ultrasonic_distance_cm ??
+    payload.distance_cm ??
+    payload.proximity_distance_cm ??
+    payload.proximity_cm ??
+    payload.object_distance_cm ??
+    payload.distance ??
+    null;
 
   // ======================================
 // FILL LEVEL COLOR
@@ -440,7 +524,128 @@ const fillStatus =
           <span>{error}</span>
         </div>
       )}
+ {/* MAINTENANCE MODE */}
+      <div className="telemetry-section">
+        <div className="telemetry-section-header">
+          <div>
+            <h2>Maintenance Mode</h2>
 
+            <p>
+              Control maintenance operations and inspect raw sensor readings.
+            </p>
+          </div>
+
+          <span
+            className={`table-status ${
+              deviceStatus === "MAINTENANCE"
+                ? "table-locked"
+                : deviceStatus === "NORMAL"
+                ? "table-closed"
+                : ""
+            }`}
+          >
+            {deviceStatus}
+          </span>
+        </div>
+
+        <div
+          className="maintenance-controls"
+          style={{
+            display: "flex",
+            gap: "12px",
+            flexWrap: "wrap",
+            margin: "16px 0",
+          }}
+        >
+          <button
+            type="button"
+            className="telemetry-refresh-btn"
+            onClick={handleStartMaintenance}
+            disabled={!selectedLocker || maintenanceLoading}
+          >
+            {maintenanceLoading
+              ? "Processing..."
+              : "Start Maintenance"}
+          </button>
+
+          <button
+            type="button"
+            className="telemetry-refresh-btn"
+            onClick={handleStopMaintenance}
+            disabled={!selectedLocker || maintenanceLoading}
+          >
+            Stop Maintenance
+          </button>
+        </div>
+
+        {maintenanceError && (
+          <div className="telemetry-error">
+            <AlertCircle size={18} />
+
+            <span>{maintenanceError}</span>
+          </div>
+        )}
+
+        {maintenanceData && (
+          <div className="telemetry-overview-grid">
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Raw Ultrasonic</span>
+              </div>
+
+              <div className="fill-percentage">
+                {maintenanceData.raw_ultrasonic ?? "--"}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Scale size={20} />
+                <span>Raw Load Cell</span>
+              </div>
+
+              <div className="fill-percentage">
+                {maintenanceData.raw_loadcell ?? "--"}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <DoorClosed size={20} />
+                <span>Reed Switch</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.reed_switch ?? "--")}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Master Status</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.master_status ?? "--")}
+              </div>
+            </div>
+
+            <div className="telemetry-overview-card">
+              <div className="overview-heading">
+                <Activity size={20} />
+                <span>Slave Status</span>
+              </div>
+
+              <div className="fill-percentage">
+                {String(maintenanceData.slave_status ?? "--")}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      
       {/* NO PAIRED LOCKERS */}
       {lockers.length === 0 && (
         <div className="telemetry-empty">
